@@ -1,0 +1,445 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Soundboard</title>
+<meta name="claude:search" content="A pocket soundboard of big coloured pads that play sounds when tapped. You can add your own audio or record it, rename and recolour pads, and share the board with friends. It works offline and can be launched to a chosen sound from an iPhone Shortcut.">
+<meta name="theme-color" content="#e9e5dc" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1a1917" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Soundboard">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icon-192.png">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#e9e5dc,#1a1917);--panel:light-dark(#f7f4ee,#262522);--ink:light-dark(#1d1c1a,#f2efe8);--mute:light-dark(#6d6a63,#a5a198);--line:light-dark(#d6d1c5,#3a3833);--accent:#ff5a3c}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 ui-rounded,"SF Pro Rounded",system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+header{display:flex;align-items:center;gap:8px;padding:14px 16px 6px;max-width:900px;margin:0 auto}
+h1{font-size:32px;line-height:1.05;margin:0;flex:1;font-weight:800;letter-spacing:-.02em}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
+.ib{height:44px;min-width:44px;padding:0 14px;border-radius:22px;background:var(--panel);border:1px solid var(--line);font-weight:700;font-size:15px;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.ib svg{width:20px;height:20px}
+.ib.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+#hint{max-width:900px;margin:0 auto;padding:0 16px;color:var(--mute);font-size:14px;min-height:20px}
+main{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(42vw,150px),1fr));gap:14px;padding:12px 16px 120px;max-width:900px;margin:0 auto}
+.pad{position:relative;aspect-ratio:1;border-radius:24px;background:var(--c);color:var(--t);font-weight:800;font-size:19px;line-height:1.15;padding:14px;display:flex;align-items:flex-end;text-align:left;box-shadow:0 6px 0 color-mix(in srgb,var(--c) 60%,#000),0 10px 18px rgba(0,0,0,.18);transition:transform .06s,box-shadow .06s;overflow:hidden;overflow-wrap:anywhere}
+.pad:active,.pad.hit{transform:translateY(5px);box-shadow:0 1px 0 color-mix(in srgb,var(--c) 60%,#000),0 3px 8px rgba(0,0,0,.2)}
+.pad .bar{position:absolute;left:0;top:0;height:6px;background:currentColor;opacity:.55;width:0}
+.pad .ed{position:absolute;top:10px;right:10px;width:34px;height:34px;border-radius:17px;background:rgba(0,0,0,.22);display:none;align-items:center;justify-content:center}
+.pad .ed svg{width:18px;height:18px}
+body.editing .pad .ed{display:flex}
+body.editing .pad{animation:wob .3s ease-in-out infinite alternate}
+@keyframes wob{from{rotate:-1deg}to{rotate:1deg}}
+.add{aspect-ratio:1;border-radius:24px;border:3px dashed var(--line);color:var(--mute);font-weight:800;font-size:17px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px}
+.add svg{width:34px;height:34px}
+#stop{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));translate:-50% 0;height:52px;padding:0 26px;border-radius:26px;background:var(--ink);color:var(--bg);font-weight:800;font-size:17px;box-shadow:0 8px 24px rgba(0,0,0,.25);display:none;align-items:center;gap:8px}
+#stop.show{display:flex}
+dialog{border:0;padding:0;background:var(--panel);color:var(--ink);border-radius:26px;width:min(560px,calc(100vw - 20px));max-height:calc(100dvh - 30px);overflow:auto;box-shadow:0 20px 60px rgba(0,0,0,.35)}
+dialog::backdrop{background:rgba(0,0,0,.45)}
+.sheet{padding:20px;display:grid;gap:14px}
+.sheet h2{margin:0;font-size:24px;line-height:1.1}
+.sheet p{margin:0;color:var(--mute);font-size:15px}
+label{font-weight:700;font-size:14px;display:grid;gap:6px}
+input[type=text]{font:inherit;font-size:17px;height:48px;padding:0 14px;border-radius:14px;border:1px solid var(--line);background:var(--bg);color:var(--ink);-webkit-user-select:text;user-select:text}
+.sw{display:flex;flex-wrap:wrap;gap:10px}
+.sw button{width:40px;height:40px;border-radius:20px;background:var(--c);border:3px solid transparent;box-shadow:inset 0 0 0 2px rgba(0,0,0,.08)}
+.sw button[aria-pressed=true]{border-color:var(--ink)}
+.row{display:flex;flex-wrap:wrap;gap:10px}
+.row>*{flex:1 1 140px}
+.btn{height:48px;border-radius:14px;border:1px solid var(--line);background:var(--bg);font-weight:700;font-size:16px;padding:0 14px;display:inline-flex;align-items:center;justify-content:center;gap:8px;text-align:center}
+.btn.pri{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.btn.bad{color:#d4321c}
+.btn.rec{background:#d4321c;color:#fff;border-color:#d4321c}
+.status{font-size:14px;color:var(--mute);min-height:20px}
+.menu{display:grid;gap:8px}
+.menu .btn{justify-content:flex-start}
+.links{display:grid;gap:8px;max-height:40vh;overflow:auto}
+.lk{display:flex;align-items:center;gap:8px;background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:6px 6px 6px 12px}
+.lk code{flex:1;font-size:13px;overflow-wrap:anywhere;-webkit-user-select:text;user-select:text}
+.lk .btn{height:40px;flex:none}
+ol{margin:0;padding-left:22px;display:grid;gap:6px;font-size:15px}
+#launch{position:fixed;inset:0;z-index:50;display:none;flex-direction:column;align-items:center;justify-content:center;gap:16px;background:var(--c,#ff5a3c);color:var(--t,#fff);text-align:center;padding:30px;font-weight:800}
+#launch.show{display:flex}
+#launch b{font-size:46px;line-height:1.05;overflow-wrap:anywhere}
+#launch span{font-size:20px;opacity:.85}
+#toast{position:fixed;left:50%;top:calc(14px + env(safe-area-inset-top));translate:-50% 0;background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:20px;font-weight:700;font-size:15px;z-index:60;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90vw;text-align:center}
+#toast.show{opacity:1}
+@media(prefers-reduced-motion:reduce){body.editing .pad{animation:none}.pad{transition:none}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Soundboard</h1>
+  <button class="ib" id="editBtn" aria-pressed="false">Edit</button>
+  <button class="ib" id="menuBtn" aria-label="Menu"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2.2"/><circle cx="12" cy="12" r="2.2"/><circle cx="19" cy="12" r="2.2"/></svg></button>
+</header>
+<div id="hint">Tap a pad to play. Tap Edit to rename, recolour or add your own sounds.</div>
+<main id="board"></main>
+<button id="stop"><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><rect x="5" y="5" width="14" height="14" rx="2"/></svg>Stop</button>
+
+<div id="launch" role="button" tabindex="0"><span>Tap anywhere to play</span><b id="launchName"></b></div>
+<div id="toast" role="status"></div>
+
+<dialog id="editDlg">
+  <form class="sheet" id="editForm" method="dialog">
+    <h2 id="editTitle">Edit sound</h2>
+    <label>Name<input type="text" id="fName" maxlength="40" autocomplete="off" enterkeyhint="done"></label>
+    <div><label>Colour</label><div class="sw" id="fColors"></div></div>
+    <div>
+      <label>Sound</label>
+      <div class="row" style="margin-top:6px">
+        <button type="button" class="btn" id="fUpload">Choose audio file</button>
+        <button type="button" class="btn" id="fRecord">Record</button>
+      </div>
+      <input type="file" id="fFile" accept="audio/*,.mp3,.m4a,.wav,.aac,.caf,.ogg,.mp4" hidden>
+      <div class="status" id="fStatus"></div>
+    </div>
+    <div class="row">
+      <button type="button" class="btn" id="fPreview">Preview</button>
+      <button type="button" class="btn" id="fSaveFile">Save file for Action button</button>
+    </div>
+    <div class="row">
+      <button type="button" class="btn bad" id="fDelete">Delete</button>
+      <button type="button" class="btn" id="fCancel">Cancel</button>
+      <button type="submit" class="btn pri" id="fDone">Save</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="menuDlg">
+  <div class="sheet">
+    <h2>Menu</h2>
+    <div class="menu">
+      <button class="btn" id="mAction">Set up the Action button</button>
+      <button class="btn" id="mShare">Share this board with friends</button>
+      <button class="btn" id="mLoad">Load a board a friend sent</button>
+      <button class="btn" id="mInstall">Add to Home Screen</button>
+      <button class="btn bad" id="mReset">Reset to the starter sounds</button>
+      <button class="btn pri" id="mClose">Close</button>
+    </div>
+    <input type="file" id="packFile" accept=".json,.soundboard,application/json" hidden>
+  </div>
+</dialog>
+
+<dialog id="infoDlg">
+  <div class="sheet" id="infoBody"></div>
+</dialog>
+
+<script>
+{
+const COLORS=['#ff5a3c','#ffc531','#2ec4a6','#3aa0ff','#8f5bff','#ff6fae','#a6d837','#ff8a1f','#5b6573','#f2e9d8'];
+const textOn=c=>{const n=parseInt(c.slice(1),16),r=n>>16,g=n>>8&255,b=n&255;return (r*299+g*587+b*114)/1000>150?'#1d1c1a':'#ffffff'};
+const slug=s=>String(s).toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const BASE=location.origin+location.pathname.replace(/index\.html$/,'');
+
+/* ---------- storage (IndexedDB, with in-memory fallback) ---------- */
+let dbp=null;
+function db(){
+  if(dbp)return dbp;
+  dbp=new Promise((res,rej)=>{try{const r=indexedDB.open('soundboard',1);r.onupgradeneeded=()=>{r.result.createObjectStore('kv');r.result.createObjectStore('audio')};r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}catch(e){rej(e)}});
+  return dbp;
+}
+const mem={kv:{},audio:{}};
+async function get(store,key){try{const d=await db();return await new Promise((res,rej)=>{const q=d.transaction(store).objectStore(store).get(key);q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error)})}catch{return mem[store][key]}}
+async function put(store,key,val){mem[store][key]=val;try{const d=await db();await new Promise((res,rej)=>{const t=d.transaction(store,'readwrite');t.objectStore(store).put(val,key);t.oncomplete=res;t.onerror=()=>rej(t.error)})}catch{}}
+async function del(store,key){delete mem[store][key];try{const d=await db();await new Promise((res,rej)=>{const t=d.transaction(store,'readwrite');t.objectStore(store).delete(key);t.oncomplete=res;t.onerror=()=>rej(t.error)})}catch{}}
+if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
+
+/* ---------- starter sounds, synthesised so the app ships with no audio files ---------- */
+const SR=44100;
+function noise(c,dur){const b=c.createBuffer(1,Math.ceil(SR*dur),SR),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;const s=c.createBufferSource();s.buffer=b;return s}
+function env(g,t,peak,a,hold,rel){g.gain.setValueAtTime(0.0001,t);g.gain.linearRampToValueAtTime(peak,t+a);g.gain.setValueAtTime(peak,t+a+hold);g.gain.exponentialRampToValueAtTime(0.0001,t+a+hold+rel)}
+const SYNTHS={
+  airhorn:{dur:1.7,build(c){
+    const lp=c.createBiquadFilter();lp.type='lowpass';lp.frequency.value=3200;lp.connect(c.destination);
+    [[0,.18],[.26,.18],[.52,1.05]].forEach(([t,h])=>{const g=c.createGain();g.connect(lp);env(g,t,.22,.02,h,.08);[466,470,932,698].forEach(f=>{const o=c.createOscillator();o.type='sawtooth';o.frequency.value=f;o.connect(g);o.start(t);o.stop(t+h+.2)})});
+  }},
+  rimshot:{dur:1.6,build(c){
+    const tom=(t,f1,f2)=>{const o=c.createOscillator(),g=c.createGain();o.frequency.setValueAtTime(f1,t);o.frequency.exponentialRampToValueAtTime(f2,t+.18);env(g,t,.8,.005,.02,.22);o.connect(g).connect(c.destination);o.start(t);o.stop(t+.3)};
+    tom(0,220,130);tom(.2,160,90);tom(.46,120,50);
+    const n=noise(c,1.2),hp=c.createBiquadFilter(),g=c.createGain();hp.type='highpass';hp.frequency.value=6500;env(g,.46,.45,.003,.02,1);n.connect(hp).connect(g).connect(c.destination);n.start(.46);
+  }},
+  buzzer:{dur:1,build(c){
+    const g=c.createGain();env(g,0,.18,.01,.8,.08);g.connect(c.destination);
+    [110,116.5,55].forEach(f=>{const o=c.createOscillator();o.type='square';o.frequency.value=f;o.connect(g);o.start(0);o.stop(.95)});
+  }},
+  ding:{dur:2,build(c){
+    [[1318.5,.4],[1318.5*2.76,.12],[1318.5*5.4,.05],[659.25,.15]].forEach(([f,a])=>{const o=c.createOscillator(),g=c.createGain();o.frequency.value=f;env(g,0,a,.004,0,1.8);o.connect(g).connect(c.destination);o.start(0);o.stop(2)});
+  }},
+  boing:{dur:.9,build(c){
+    const o=c.createOscillator(),g=c.createGain(),l=c.createOscillator(),lg=c.createGain();
+    o.frequency.setValueAtTime(140,0);o.frequency.exponentialRampToValueAtTime(520,.7);
+    l.frequency.value=14;lg.gain.value=60;l.connect(lg).connect(o.frequency);
+    env(g,0,.5,.005,.1,.7);o.connect(g).connect(c.destination);o.start(0);l.start(0);o.stop(.9);l.stop(.9);
+  }},
+  laser:{dur:.8,build(c){
+    [0,.3].forEach(t=>{const o=c.createOscillator(),g=c.createGain();o.type='square';o.frequency.setValueAtTime(2000,t);o.frequency.exponentialRampToValueAtTime(140,t+.3);env(g,t,.15,.005,.05,.25);o.connect(g).connect(c.destination);o.start(t);o.stop(t+.35)});
+  }},
+  trombone:{dur:3,build(c){
+    const lp=c.createBiquadFilter();lp.type='lowpass';lp.frequency.value=1100;lp.connect(c.destination);
+    [[0,392,.42],[.5,370,.42],[1,349.2,.42],[1.5,329.6,1.3]].forEach(([t,f,d],i)=>{
+      const o=c.createOscillator(),g=c.createGain();o.type='sawtooth';o.frequency.value=f;
+      if(i===3){const l=c.createOscillator(),lg=c.createGain();l.frequency.value=5.5;lg.gain.value=9;l.connect(lg).connect(o.frequency);l.start(t);l.stop(t+d+.1)}
+      env(g,t,.3,.04,d-.1,.12);o.connect(g).connect(lp);o.start(t);o.stop(t+d+.15)});
+  }},
+  drumroll:{dur:2.6,build(c){
+    for(let t=0;t<1.9;t+=.045){const n=noise(c,.1),bp=c.createBiquadFilter(),g=c.createGain();bp.type='bandpass';bp.frequency.value=1800;bp.Q.value=.7;env(g,t,.12+t*.12,.002,.005,.06);n.connect(bp).connect(g).connect(c.destination);n.start(t)}
+    const n=noise(c,1.2),hp=c.createBiquadFilter(),g=c.createGain();hp.type='highpass';hp.frequency.value=5000;env(g,1.95,.5,.003,.02,.6);n.connect(hp).connect(g).connect(c.destination);n.start(1.95);
+    const o=c.createOscillator(),g2=c.createGain();o.frequency.setValueAtTime(120,1.95);o.frequency.exponentialRampToValueAtTime(45,2.2);env(g2,1.95,.9,.004,.02,.3);o.connect(g2).connect(c.destination);o.start(1.95);o.stop(2.4);
+  }},
+};
+const STARTERS=[['Air horn','airhorn',0],['Ba dum tss','rimshot',1],['Wrong!','buzzer',8],['Ding','ding',2],['Boing','boing',5],['Pew pew','laser',3],['Sad trombone','trombone',4],['Drum roll','drumroll',7]];
+async function renderSynth(key){
+  const s=SYNTHS[key];const O=window.OfflineAudioContext||window.webkitOfflineAudioContext;
+  const c=new O(1,Math.ceil(SR*s.dur),SR);s.build(c);
+  return await new Promise((res,rej)=>{const p=c.startRendering();if(p&&p.then)p.then(res,rej);else c.oncomplete=e=>res(e.renderedBuffer)});
+}
+
+/* ---------- audio playback ---------- */
+let ctx=null,master=null;
+function ac(){
+  if(!ctx){const A=window.AudioContext||window.webkitAudioContext;ctx=new A({latencyHint:'interactive'});master=ctx.createGain();master.connect(ctx.destination)}
+  try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch{}
+  return ctx;
+}
+const buffers=new Map();
+const playing=new Map();
+async function bufferFor(s){
+  if(buffers.has(s.id))return buffers.get(s.id);
+  let b;
+  if(s.synth)b=await renderSynth(s.synth);
+  else{const rec=await get('audio',s.id);if(!rec)throw new Error('missing audio');b=await decode(rec.data.slice(0))}
+  buffers.set(s.id,b);return b;
+}
+function decode(ab){const c=ac();return new Promise((res,rej)=>{const p=c.decodeAudioData(ab,res,rej);if(p&&p.then)p.then(res,rej)})}
+async function play(s){
+  const c=ac();if(c.state!=='running'){try{await c.resume()}catch{}}
+  let b;try{b=await bufferFor(s)}catch{toast('Could not load that sound');return}
+  stopOne(s.id);
+  const src=c.createBufferSource();src.buffer=b;src.connect(master);src.start();
+  const rec={src,t0:c.currentTime,dur:b.duration};playing.set(s.id,rec);
+  src.onended=()=>{if(playing.get(s.id)===rec)playing.delete(s.id);tick()};
+  tick();
+}
+function stopOne(id){const p=playing.get(id);if(p){try{p.src.onended=null;p.src.stop()}catch{}playing.delete(id)}}
+function stopAll(){[...playing.keys()].forEach(stopOne);tick()}
+let raf=0;
+function tick(){
+  cancelAnimationFrame(raf);
+  document.querySelectorAll('.pad').forEach(el=>{const p=playing.get(el.dataset.id),bar=el.querySelector('.bar');if(!p){bar.style.width='0'}else{bar.style.width=Math.min(100,(ctx.currentTime-p.t0)/p.dur*100)+'%'}});
+  $('stop').classList.toggle('show',playing.size>0);
+  if(playing.size)raf=requestAnimationFrame(tick);
+}
+
+/* ---------- board ---------- */
+let sounds=[];
+let editing=false;
+async function load(){
+  const saved=await get('kv','board');
+  if(Array.isArray(saved)&&saved.length)sounds=saved;
+  else{sounds=STARTERS.map(([name,synth,ci])=>({id:uid(),name,synth,color:COLORS[ci]}));await save()}
+}
+const save=()=>put('kv','board',sounds);
+const ICON_EDIT='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>';
+function draw(){
+  $('board').innerHTML=sounds.map(s=>`<button class="pad" data-id="${esc(s.id)}" style="--c:${esc(s.color)};--t:${textOn(s.color)}"><span class="bar"></span><span class="ed">${ICON_EDIT}</span><span>${esc(s.name)}</span></button>`).join('')+
+    `<button class="add" id="addBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Add sound</button>`;
+  tick();
+}
+$('board').addEventListener('pointerdown',e=>{
+  const pad=e.target.closest('.pad');if(!pad||editing)return;
+  const s=sounds.find(x=>x.id===pad.dataset.id);if(!s)return;
+  pad.classList.add('hit');setTimeout(()=>pad.classList.remove('hit'),90);
+  play(s);
+});
+$('board').addEventListener('click',e=>{
+  if(e.target.closest('#addBtn'))return openEdit(null);
+  const pad=e.target.closest('.pad');
+  if(pad&&editing)openEdit(sounds.find(x=>x.id===pad.dataset.id));
+});
+$('board').addEventListener('contextmenu',e=>e.preventDefault());
+$('editBtn').addEventListener('click',()=>{
+  editing=!editing;document.body.classList.toggle('editing',editing);
+  $('editBtn').classList.toggle('on',editing);$('editBtn').setAttribute('aria-pressed',editing);$('editBtn').textContent=editing?'Done':'Edit';
+  $('hint').textContent=editing?'Tap a pad to rename it, recolour it or change its sound.':'Tap a pad to play. Tap Edit to rename, recolour or add your own sounds.';
+});
+$('stop').addEventListener('click',stopAll);
+
+/* ---------- edit sheet ---------- */
+let cur=null,draft=null,recState=null;
+$('fColors').innerHTML=COLORS.map(c=>`<button type="button" style="--c:${c}" data-c="${c}" aria-label="Colour ${c}" aria-pressed="false"></button>`).join('');
+$('fColors').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;draft.color=b.dataset.c;paintSw()});
+function paintSw(){$('fColors').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.c===draft.color))}
+function openEdit(s){
+  cur=s;draft=s?{...s}:{id:uid(),name:'',color:COLORS[sounds.length%COLORS.length]};draft.newAudio=null;
+  $('editTitle').textContent=s?'Edit sound':'Add a sound';
+  $('fName').value=draft.name;paintSw();
+  $('fStatus').textContent=s?(s.synth?'Starter sound':'Your audio'):'Choose a file from your phone, or record one.';
+  $('fDelete').style.display=s?'':'none';$('fSaveFile').style.display=s?'':'none';
+  $('fRecord').textContent='Record';$('fRecord').classList.remove('rec');
+  $('editDlg').showModal();
+}
+$('fUpload').addEventListener('click',()=>$('fFile').click());
+$('fFile').addEventListener('change',async()=>{
+  const f=$('fFile').files[0];$('fFile').value='';if(!f)return;
+  if(f.size>15e6){$('fStatus').textContent='That file is over 15 MB. Pick a shorter clip.';return}
+  $('fStatus').textContent='Checking…';
+  const data=await f.arrayBuffer();
+  try{const b=await decode(data.slice(0));draft.newAudio={data,mime:f.type||'audio/mpeg',ext:(f.name.split('.').pop()||'').toLowerCase(),buf:b};
+    if(!$('fName').value.trim())$('fName').value=f.name.replace(/\.[^.]+$/,'').slice(0,40);
+    $('fStatus').textContent=`Loaded ${f.name} (${b.duration.toFixed(1)} s)`;
+  }catch{$('fStatus').textContent='Your phone could not read that file. Try an MP3, M4A or WAV.'}
+});
+$('fRecord').addEventListener('click',async()=>{
+  if(recState){recState.rec.stop();return}
+  if(!navigator.mediaDevices||!window.MediaRecorder){$('fStatus').textContent='Recording is not available here.';return}
+  let stream;try{stream=await navigator.mediaDevices.getUserMedia({audio:true})}catch{$('fStatus').textContent='Microphone access was refused.';return}
+  const rec=new MediaRecorder(stream),chunks=[];
+  recState={rec};
+  rec.ondataavailable=e=>e.data.size&&chunks.push(e.data);
+  rec.onstop=async()=>{
+    stream.getTracks().forEach(t=>t.stop());clearTimeout(recState.timer);recState=null;
+    $('fRecord').textContent='Record again';$('fRecord').classList.remove('rec');
+    const blob=new Blob(chunks,{type:rec.mimeType||'audio/mp4'}),data=await blob.arrayBuffer();
+    try{const b=await decode(data.slice(0));draft.newAudio={data,mime:blob.type,ext:/webm/.test(blob.type)?'webm':'m4a',buf:b};$('fStatus').textContent=`Recorded ${b.duration.toFixed(1)} s`;if(!$('fName').value.trim())$('fName').value='My sound'}
+    catch{$('fStatus').textContent='Could not read the recording.'}
+  };
+  rec.start();recState.timer=setTimeout(()=>rec.state==='recording'&&rec.stop(),30000);
+  $('fRecord').textContent='Stop recording';$('fRecord').classList.add('rec');$('fStatus').textContent='Recording… (up to 30 s)';
+});
+$('fPreview').addEventListener('click',async()=>{
+  const c=ac();try{await c.resume()}catch{}
+  let b=draft.newAudio&&draft.newAudio.buf;
+  if(!b&&cur)try{b=await bufferFor(cur)}catch{}
+  if(!b){$('fStatus').textContent='Add a sound first.';return}
+  const src=c.createBufferSource();src.buffer=b;src.connect(master);src.start();
+});
+$('fCancel').addEventListener('click',()=>{if(recState)recState.rec.stop();$('editDlg').close()});
+$('fDelete').addEventListener('click',async()=>{
+  if(!cur)return;
+  if($('fDelete').dataset.sure!=='1'){$('fDelete').dataset.sure='1';$('fDelete').textContent='Tap again to delete';setTimeout(()=>{$('fDelete').dataset.sure='';$('fDelete').textContent='Delete'},3000);return}
+  $('fDelete').dataset.sure='';$('fDelete').textContent='Delete';
+  stopOne(cur.id);sounds=sounds.filter(x=>x.id!==cur.id);buffers.delete(cur.id);await del('audio',cur.id);await save();draw();$('editDlg').close();
+});
+$('editForm').addEventListener('submit',async e=>{
+  e.preventDefault();
+  const name=$('fName').value.trim();
+  if(!name){$('fStatus').textContent='Give it a name.';$('fName').focus();return}
+  if(!cur&&!draft.newAudio){$('fStatus').textContent='Choose a file or record a sound first.';return}
+  if(recState)recState.rec.stop();
+  const s={id:draft.id,name,color:draft.color};
+  if(draft.newAudio){await put('audio',s.id,{data:draft.newAudio.data,mime:draft.newAudio.mime,ext:draft.newAudio.ext});buffers.set(s.id,draft.newAudio.buf)}
+  else if(cur&&cur.synth)s.synth=cur.synth;
+  if(cur)sounds[sounds.indexOf(cur)]=s;else sounds.push(s);
+  await save();draw();$('editDlg').close();
+});
+$('fSaveFile').addEventListener('click',()=>cur&&saveSoundFile(cur));
+
+/* ---------- files out: one sound for the Action button, or a whole board ---------- */
+function wav(b){
+  const d=b.getChannelData(0),n=d.length,buf=new ArrayBuffer(44+n*2),v=new DataView(buf);
+  const w=(o,s)=>{for(let i=0;i<s.length;i++)v.setUint8(o+i,s.charCodeAt(i))};
+  w(0,'RIFF');v.setUint32(4,36+n*2,true);w(8,'WAVE');w(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,b.sampleRate,true);v.setUint32(28,b.sampleRate*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);w(36,'data');v.setUint32(40,n*2,true);
+  for(let i=0;i<n;i++){const x=Math.max(-1,Math.min(1,d[i]));v.setInt16(44+i*2,x<0?x*32768:x*32767,true)}
+  return buf;
+}
+async function shareFile(file,title){
+  try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title});return true}}catch(e){if(e&&e.name==='AbortError')return true}
+  const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=file.name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000);return true;
+}
+async function saveSoundFile(s){
+  let file;
+  if(s.synth){const b=await bufferFor(s);file=new File([wav(b)],slug(s.name)+'.wav',{type:'audio/wav'})}
+  else{const r=await get('audio',s.id);if(!r){toast('Sound is missing');return}const ext=r.ext&&/^[a-z0-9]{2,4}$/.test(r.ext)?r.ext:'m4a';file=new File([r.data],slug(s.name)+'.'+ext,{type:r.mime||'audio/mp4'})}
+  await shareFile(file,s.name);
+}
+function b64(ab){let s='',u=new Uint8Array(ab);for(let i=0;i<u.length;i+=0x8000)s+=String.fromCharCode.apply(null,u.subarray(i,i+0x8000));return btoa(s)}
+function unb64(s){const bin=atob(s),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);return u.buffer}
+$('mShare').addEventListener('click',async()=>{
+  const out=[];
+  for(const s of sounds){const o={name:s.name,color:s.color};if(s.synth)o.synth=s.synth;else{const r=await get('audio',s.id);if(!r)continue;o.mime=r.mime;o.ext=r.ext;o.data=b64(r.data)}out.push(o)}
+  const file=new File([JSON.stringify({soundboard:1,sounds:out})],'my-soundboard.json',{type:'application/json'});
+  await shareFile(file,'Soundboard');
+});
+$('mLoad').addEventListener('click',()=>$('packFile').click());
+$('packFile').addEventListener('change',async()=>{
+  const f=$('packFile').files[0];$('packFile').value='';if(!f)return;
+  let pack;try{pack=JSON.parse(await f.text())}catch{toast('That is not a soundboard file');return}
+  if(!pack||!Array.isArray(pack.sounds)){toast('That is not a soundboard file');return}
+  let added=0;
+  for(const o of pack.sounds){
+    if(!o||typeof o.name!=='string')continue;
+    const name=o.name.slice(0,40),color=/^#[0-9a-f]{6}$/i.test(o.color)?o.color:COLORS[0];
+    if(sounds.some(x=>slug(x.name)===slug(name)))continue;
+    const s={id:uid(),name,color};
+    if(o.synth&&SYNTHS[o.synth])s.synth=o.synth;
+    else if(typeof o.data==='string'){try{await put('audio',s.id,{data:unb64(o.data),mime:String(o.mime||''),ext:String(o.ext||'')})}catch{continue}}
+    else continue;
+    sounds.push(s);added++;
+  }
+  await save();draw();$('menuDlg').close();toast(added?`Added ${added} sound${added>1?'s':''}`:'No new sounds in that board');
+});
+
+/* ---------- menu, help ---------- */
+$('menuBtn').addEventListener('click',()=>$('menuDlg').showModal());
+$('mClose').addEventListener('click',()=>$('menuDlg').close());
+$('mReset').addEventListener('click',async()=>{
+  const b=$('mReset');if(b.dataset.sure!=='1'){b.dataset.sure='1';b.textContent='Tap again: this removes your own sounds';setTimeout(()=>{b.dataset.sure='';b.textContent='Reset to the starter sounds'},3500);return}
+  b.dataset.sure='';b.textContent='Reset to the starter sounds';
+  stopAll();for(const s of sounds)if(!s.synth)await del('audio',s.id);buffers.clear();await put('kv','board',[]);await load();draw();$('menuDlg').close();toast('Back to the starter sounds');
+});
+function info(html){$('infoBody').innerHTML=html+'<button class="btn pri" id="infoClose">Done</button>';$('infoClose').addEventListener('click',()=>$('infoDlg').close());$('menuDlg').close();$('infoDlg').showModal()}
+$('mInstall').addEventListener('click',()=>info(`<h2>Add to Home Screen</h2><ol><li>Open this page in Safari.</li><li>Tap the Share button (the square with an arrow).</li><li>Tap <b>Add to Home Screen</b>, keep <b>Open as Web App</b> on, then tap <b>Add</b>.</li></ol><p>It then opens full screen, keeps your sounds on this phone and works with no signal.</p>`));
+$('mAction').addEventListener('click',()=>{
+  const links=sounds.map(s=>{const u=BASE+'?play='+encodeURIComponent(slug(s.name));return `<div class="lk"><code>${esc(u)}</code><button class="btn" data-copy="${esc(u)}">Copy</button></div>`}).join('');
+  info(`<h2>Action button</h2>
+  <p><b>Fastest: play a sound straight away.</b> No app opens and it works with no signal.</p>
+  <ol><li>Tap Edit, tap a pad, tap <b>Save file for Action button</b>, then <b>Save to Files</b> and pick <b>iCloud Drive › Shortcuts</b>.</li>
+  <li>In the Shortcuts app, tap +, add <b>Get File</b>, turn off <b>Show Document Picker</b> and type the file name (for example air-horn.wav). Then add <b>Play Sound</b>.</li>
+  <li>Settings › Action Button › Shortcut, and choose it.</li></ol>
+  <p><b>Open the board on a sound.</b> Use an <b>Open URLs</b> shortcut with one of these links. iPhone opens it in Safari and you tap once to play, because iPhones block sound until you touch the screen.</p>
+  <div class="links">${links}</div>
+  <p>Links play the starter sounds anywhere. For your own sounds, add them in Safari too, because Safari and the Home Screen app keep separate copies.</p>`);
+  $('infoBody').querySelector('.links').addEventListener('click',async e=>{const b=e.target.closest('[data-copy]');if(!b)return;try{await navigator.clipboard.writeText(b.dataset.copy);b.textContent='Copied'}catch{b.textContent='Copy failed'}setTimeout(()=>b.textContent='Copy',1500)});
+});
+let tt=0;
+function toast(m){const t=$('toast');t.textContent=m;t.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('show'),2200)}
+
+/* ---------- launched from a Shortcut: ?play=name (or #name) ---------- */
+async function launch(){
+  const q=new URLSearchParams(location.search).get('play')||(location.hash.length>1?decodeURIComponent(location.hash.slice(1)):'');
+  if(!q)return;
+  if(location.search)history.replaceState(null,'',location.pathname);
+  const key=slug(q);
+  let s=key==='random'?sounds[Math.floor(Math.random()*sounds.length)]:(sounds.find(x=>slug(x.name)===key)||sounds.find(x=>slug(x.name).startsWith(key)));
+  if(!s){toast(`No sound called “${q}” on this board`);return}
+  bufferFor(s).catch(()=>{});
+  const c=ac();
+  try{await Promise.race([c.resume(),new Promise(r=>setTimeout(r,250))])}catch{}
+  if(c.state==='running'){play(s);return}
+  const L=$('launch');L.style.setProperty('--c',s.color);L.style.setProperty('--t',textOn(s.color));$('launchName').textContent=s.name;L.classList.add('show');
+  const go=()=>{L.classList.remove('show');L.removeEventListener('pointerdown',go);L.removeEventListener('keydown',go);play(s)};
+  L.addEventListener('pointerdown',go);L.addEventListener('keydown',go);
+}
+addEventListener('hashchange',launch);
+
+/* ---------- start ---------- */
+(async()=>{
+  await load();draw();
+  launch();
+  if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+})();
+}
+</script>
+</body>
+</html>
