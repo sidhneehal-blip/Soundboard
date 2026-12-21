@@ -244,10 +244,39 @@ function tick(){
 /* ---------- board ---------- */
 let sounds=[];
 let editing=false;
+/* board.json beside the page is the built-in board everyone gets from the link.
+   Its sounds are added once to each phone; ones a person later deletes stay deleted. */
+async function fetchPack(){try{const r=await fetch('board.json',{cache:'no-cache'});if(r.ok){const p=await r.json();if(p&&Array.isArray(p.sounds))return p}}catch{}return null}
+async function addFromPack(pack,seen){
+  let added=0;
+  for(const o of pack.sounds){
+    if(!o||typeof o.name!=='string')continue;
+    const name=o.name.slice(0,40),key=slug(name),color=/^#[0-9a-f]{6}$/i.test(o.color)?o.color:COLORS[0];
+    if(seen){if(seen.has(key))continue;seen.add(key)}
+    const have=sounds.find(x=>slug(x.name)===key);
+    if(have&&!(have.synth&&typeof o.data==='string'))continue;
+    const s={id:have?have.id:uid(),name,color};
+    if(o.synth&&SYNTHS[o.synth])s.synth=o.synth;
+    else if(typeof o.data==='string'){try{await put('audio',s.id,{data:unb64(o.data),mime:String(o.mime||''),ext:String(o.ext||'')})}catch{continue}}
+    else continue;
+    if(have){sounds[sounds.indexOf(have)]=s;buffers.delete(s.id)}else sounds.push(s);
+    added++;
+  }
+  return added;
+}
 async function load(){
-  const saved=await get('kv','board');
-  if(Array.isArray(saved)&&saved.length)sounds=saved;
-  else{sounds=STARTERS.map(([name,synth,ci])=>({id:uid(),name,synth,color:COLORS[ci]}));await save()}
+  const saved=await get('kv','board'),pack=await fetchPack();
+  const fresh=!(Array.isArray(saved)&&saved.length);
+  if(!fresh)sounds=saved;
+  else if(pack)sounds=[];
+  else sounds=STARTERS.map(([name,synth,ci])=>({id:uid(),name,synth,color:COLORS[ci]}));
+  if(pack){
+    const seen=new Set(fresh?[]:(await get('kv','packSeen'))||[]);
+    const n=await addFromPack(pack,seen);
+    await put('kv','packSeen',[...seen]);
+    if(n&&!fresh)setTimeout(()=>toast(`${n} new sound${n>1?'s':''} added to your board`),400);
+  }
+  if(fresh||pack)await save();
 }
 const save=()=>put('kv','board',sounds);
 const ICON_EDIT='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>';
@@ -376,17 +405,7 @@ $('packFile').addEventListener('change',async()=>{
   const f=$('packFile').files[0];$('packFile').value='';if(!f)return;
   let pack;try{pack=JSON.parse(await f.text())}catch{toast('That is not a soundboard file');return}
   if(!pack||!Array.isArray(pack.sounds)){toast('That is not a soundboard file');return}
-  let added=0;
-  for(const o of pack.sounds){
-    if(!o||typeof o.name!=='string')continue;
-    const name=o.name.slice(0,40),color=/^#[0-9a-f]{6}$/i.test(o.color)?o.color:COLORS[0];
-    if(sounds.some(x=>slug(x.name)===slug(name)))continue;
-    const s={id:uid(),name,color};
-    if(o.synth&&SYNTHS[o.synth])s.synth=o.synth;
-    else if(typeof o.data==='string'){try{await put('audio',s.id,{data:unb64(o.data),mime:String(o.mime||''),ext:String(o.ext||'')})}catch{continue}}
-    else continue;
-    sounds.push(s);added++;
-  }
+  const added=await addFromPack(pack,null);
   await save();draw();$('menuDlg').close();toast(added?`Added ${added} sound${added>1?'s':''}`:'No new sounds in that board');
 });
 
@@ -396,7 +415,7 @@ $('mClose').addEventListener('click',()=>$('menuDlg').close());
 $('mReset').addEventListener('click',async()=>{
   const b=$('mReset');if(b.dataset.sure!=='1'){b.dataset.sure='1';b.textContent='Tap again: this removes your own sounds';setTimeout(()=>{b.dataset.sure='';b.textContent='Reset to the starter sounds'},3500);return}
   b.dataset.sure='';b.textContent='Reset to the starter sounds';
-  stopAll();for(const s of sounds)if(!s.synth)await del('audio',s.id);buffers.clear();await put('kv','board',[]);await load();draw();$('menuDlg').close();toast('Back to the starter sounds');
+  stopAll();for(const s of sounds)if(!s.synth)await del('audio',s.id);buffers.clear();await put('kv','board',[]);await put('kv','packSeen',[]);await load();draw();$('menuDlg').close();toast('Back to the starter sounds');
 });
 function info(html){$('infoBody').innerHTML=html+'<button class="btn pri" id="infoClose">Done</button>';$('infoClose').addEventListener('click',()=>$('infoDlg').close());$('menuDlg').close();$('infoDlg').showModal()}
 $('mInstall').addEventListener('click',()=>info(`<h2>Add to Home Screen</h2><ol><li>Open this page in Safari.</li><li>Tap the Share button (the square with an arrow).</li><li>Tap <b>Add to Home Screen</b>, keep <b>Open as Web App</b> on, then tap <b>Add</b>.</li></ol><p>It then opens full screen, keeps your sounds on this phone and works with no signal.</p>`));
@@ -409,7 +428,7 @@ $('mAction').addEventListener('click',()=>{
   <li>Settings › Action Button › Shortcut, and choose it.</li></ol>
   <p><b>Open the board on a sound.</b> Use an <b>Open URLs</b> shortcut with one of these links. iPhone opens it in Safari and you tap once to play, because iPhones block sound until you touch the screen.</p>
   <div class="links">${links}</div>
-  <p>Links play the starter sounds anywhere. For your own sounds, add them in Safari too, because Safari and the Home Screen app keep separate copies.</p>`);
+  <p>Links work for every sound built into the app. Sounds you add yourself on this phone are kept apart from Safari, so for those use the fastest option above.</p>`);
   $('infoBody').querySelector('.links').addEventListener('click',async e=>{const b=e.target.closest('[data-copy]');if(!b)return;try{await navigator.clipboard.writeText(b.dataset.copy);b.textContent='Copied'}catch{b.textContent='Copy failed'}setTimeout(()=>b.textContent='Copy',1500)});
 });
 let tt=0;
